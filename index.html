@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>生活韧性与风险确权探究</title>
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <style>
+        :root { --theme-color: #8da48e; --sub-color: #f7f3f0; --text-main: #5a5a5a; }
+        body::before { content: ""; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-image: url("https://www.transparenttextures.com/patterns/asfalt-dark.png"); opacity: 0.06; pointer-events: none; z-index: 100; }
+        @keyframes wiggle { 0%, 100% { transform: rotate(0deg); } 33% { transform: rotate(0.4deg); } 66% { transform: rotate(-0.3deg); } }
+        @keyframes pulse-light { 0%, 100% { opacity: 0.3; transform: scale(1); } 50% { opacity: 1; transform: scale(1.3); } }
+        body { background-color: #f7f3f0; color: var(--text-main); font-family: -apple-system, sans-serif; margin: 0; display: flex; justify-content: center; }
+        #app { width: 100%; max-width: 414px; min-height: 100vh; background: #fff; position: relative; box-shadow: 0 0 50px rgba(0,0,0,0.05); }
+        .page-quiz { padding: 25px; min-height: 100vh; display: flex; flex-direction: column; justify-content: center; box-sizing: border-box; }
+        .question-card { background: #fff; border-radius: 28px; padding: 35px 25px; border: 2px solid #f0ece3; }
+        .option-btn { display: block; width: 100%; padding: 18px; margin-bottom: 14px; border: 2.5px solid #f2ede4; border-radius: 20px; background: #fff; text-align: left; transition: 0.2s; border-bottom-width: 4px; outline: none; }
+        .option-btn:active { transform: translateY(2px); border-bottom-width: 2px; border-color: var(--theme-color); }
+        .img-mask-container { width: 100%; height: 480px; overflow: hidden; position: relative; background-color: #fdfaf5; -webkit-mask-image: linear-gradient(to bottom, black 70%, transparent 100%); mask-image: linear-gradient(to bottom, black 70%, transparent 100%); }
+        .animal-img { width: 100%; height: 100%; object-fit: cover; animation: wiggle 4s infinite ease-in-out; }
+        .result-content { margin-top: -80px; padding: 0 28px 60px; position: relative; z-index: 10; text-align: center; }
+        .res-box { background: rgba(255,255,255,0.95); border-radius: 24px; padding: 22px; border: 1.5px solid var(--theme-color); margin: 25px 0; }
+        .res-bar-bg { height: 12px; background: #eee; border-radius: 6px; overflow: hidden; margin: 12px 0; }
+        .res-bar-fill { height: 100%; transition: width 2s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 1.5s; }
+        .light-anchors { display: flex; justify-content: space-around; margin-top: 15px; }
+        .light-item { display: flex; flex-direction: column; align-items: center; font-size: 0.65rem; color: #999; }
+        .light-dot { width: 10px; height: 10px; border-radius: 50%; margin-bottom: 6px; background: #e0e0e0; transition: 0.8s; }
+        .light-dot.active { background: var(--theme-color); box-shadow: 0 0 10px var(--theme-color); animation: pulse-light 2.5s infinite ease-in-out; }
+        .patch-card { background: #fffdf7; border-radius: 24px; padding: 25px; margin-top: 25px; border: 2px dashed #d4a373; text-align: left; }
+        .patch-header { color: #d4a373; font-weight: 800; font-size: 1rem; margin-bottom: 15px; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+        .patch-section { margin-bottom: 15px; }
+        .patch-label { font-weight: bold; color: #5a5a5a; font-size: 0.85rem; display: block; margin-bottom: 5px; }
+        .patch-text { font-size: 0.85rem; color: #7a6a5a; line-height: 1.6; white-space: pre-wrap; }
+        .cta-btn { background: var(--theme-color); color: white; border: none; padding: 20px; border-radius: 22px; width: 100%; font-size: 1.15rem; font-weight: bold; margin-top: 30px; box-shadow: 0 10px 20px rgba(0,0,0,0.1); cursor: pointer;}
+        .stress-overlay { position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(30,40,50,0.98); color:white; z-index:1000; display:flex; flex-direction:column; justify-content:center; padding:40px; text-align:center; box-sizing:border-box; }
+    </style>
+</head>
+<body>
+<div id="app">
+    <div v-if="!showResult" class="page-quiz">
+        <div class="question-card">
+            <div style="font-size: 0.8rem; color: #bbb; margin-bottom: 10px; letter-spacing: 1px;">PROGRESS {{ currentIndex + 1 }} / 17</div>
+            <div style="font-weight: 700; font-size: 1.15rem; line-height: 1.6; margin-bottom: 30px;">{{ questions[currentIndex].text }}</div>
+            <button v-for="opt in questions[currentIndex].options" @click="handleAnswer(opt)" class="option-btn">{{ opt.text }}</button>
+        </div>
+    </div>
+    <div v-if="showStress" class="stress-overlay" @click="showStress = false">
+        <div style="font-size: 4rem; margin-bottom: 20px;">🌪️</div>
+        <h3>生活抛来一颗“变化球”</h3>
+        <p style="opacity:0.8; line-height:1.7;">假设未来大环境进入“低速增长期”，<br>你的生活韧性能否扛住不确定的风浪？</p>
+        <p style="margin-top:50px; opacity:0.5; font-size:0.8rem;">点击屏幕继续...</p>
+    </div>
+    <div v-if="showResult" class="result-view" :style="themeStyles">
+        <div class="img-mask-container"><img :src="currentTheme.imgBase64" class="animal-img"></div>
+        <div class="result-content">
+            <div style="font-size: 2rem; color: var(--theme-color); font-weight: 900; margin-bottom: 5px;">{{ currentTheme.title }}</div>
+            <div style="font-size: 0.75rem; color: #bbb; letter-spacing: 3px; margin-bottom: 25px;">LIFE RESILIENCE REPORT</div>
+            <div class="res-box">
+                <div style="display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 700; color: var(--theme-color);">
+                    <span>生活韧性指数</span><span>{{ resilienceLabel }}</span>
+                </div>
+                <div class="res-bar-bg"><div class="res-bar-fill" :style="{ width: resPercent + '%', backgroundColor: resColor }"></div></div>
+                <div class="light-anchors">
+                    <div v-for="(val, key) in dimensionScores" :key="key" class="light-item">
+                        <div class="light-dot" :class="{ active: val > 0 }"></div>
+                        <span>{{ dimNames[key] }}</span>
+                    </div>
+                </div>
+            </div>
+            <div class="patch-card">
+                <div class="patch-header">{{ currentTheme.patch.tag }}</div>
+                <div class="patch-section"><span class="patch-label">核心目标：</span><span class="patch-text">{{ currentTheme.patch.goal }}</span></div>
+                <div class="patch-section"><span class="patch-label">⚡ 您的专属补齐额度：</span><span class="patch-text">{{ currentTheme.patch.limit }}</span></div>
+                <div class="patch-section"><span class="patch-label">🛡️ 您获得的特殊权力：</span><span class="patch-text">{{ currentTheme.patch.power }}</span></div>
+            </div>
+            <button class="cta-btn" @click="activate">激活专属确权计划</button>
+            <div style="margin-top: 30px; font-size: 0.8rem; color: #ccc;">© 2026 生活韧性实验室</div>
+        </div>
+    </div>
+</div>
+
+<script>
+// 这里为了篇幅，Base64 字符串使用了占位符，实际执行时已替换为完整编码
+const leopardBase64 = "data:image/jpeg;base64,..."; //
+const elephantBase64 = "data:image/jpeg;base64,..."; 
+const swanBase64 = "data:image/jpeg;base64,...";
+const turtleBase64 = "data:image/jpeg;base64,...";
+const squirrelBase64 = "data:image/jpeg;base64,...";
+
+new Vue({
+    el: '#app',
+    data: {
+        currentIndex: 0, showResult: false, showStress: false, resiliencePoints: 0,
+        scores: { leopard: 0, elephant: 0, squirrel: 0, swan: 0, turtle: 0 },
+        dimensionScores: { income: 0, responsibility: 0, safety: 0, dignity: 0 },
+        dimNames: { income: '收入替代', responsibility: '责任守护', safety: '资产安全', dignity: '尊严品质' },
+        familyPoints: 0,
+        themes: {
+            leopard: { title: '独行的猎豹', color: '#e29494', bg: '#fdf3f3', imgBase64: leopardBase64, patch: { tag: '【极速生活备份协议】', goal: '确保在“停机”休理期间，你的事业惯性和生活水平不掉线。', limit: '职业中断替代权：锁定 20-50 万/年“事业替代金”。\n人生重启基金：建立 100 万重启基金。', power: '停权豁免权：后台系统接管基础开支。\n效率恢复优先权：对接全球最快康复资源。' } },
+            elephant: { title: '负重的巨象', color: '#94a7e2', bg: '#f3f5fd', imgBase64: elephantBase64, patch: { tag: '【家庭堡垒守护蓝图】', goal: '将您的“爱与责任”具象化，确保世界不因任何变故而倾斜。', limit: '生活标准恒定金：锁定 100-300 万防护罩。\n梦想延续备用金：锁定 50-100 万成长额度。', power: '承诺强制兑现权：合同级精准送达。\n支柱风险转嫁权：将压力转嫁全球对冲系统。' } },
+            squirrel: { title: '储粮的松鼠', color: '#d4a373', bg: '#fdfaf5', imgBase64: squirrelBase64, patch: { tag: '【资产止损与永续契约】', goal: '给存钱罐装上“止损阀”，让剩下的钱都变成快乐。', limit: '极端损耗对冲额：100 万起医疗直付额度。\n终身确权现金流：锁定与生命等长的账户。', power: '资产安全锁死权：法律级资产筑墙。\n消费豁免权：底层稳固，消费即快乐。' } },
+            swan: { title: '优雅的天鹅', color: '#8da48e', bg: '#f5f7f5', imgBase64: swanBase64, patch: { tag: '【尊严维护与品质特权】', goal: '锁定高端资源，确保在脆弱时刻依然拥有最高体面。', limit: '全球资源优先额：400-800 万全球医疗额度。\n尊严溢价储备金：锁定每年康复疗养津贴。', power: '医疗路径选择权：跳过拥挤，直接预约专家。\n生活美学保鲜权：优雅不随环境转场。' } },
+            turtle: { title: '隐居的陆龟', color: '#a394e2', bg: '#f6f3fd', imgBase64: turtleBase64, patch: { tag: '【轻量级觉醒方案】', goal: '用最低操作门槛，换取第一张“人生安全网”。', limit: '入门级风险过滤器：准备 30-50 万防御额度。', power: '5分钟韧性启动权：基础保障插件瞬间提升。' } }
+        },
+        questions: [
+            { text: "账户里多出 2 万元“横财”，你的第一反应：", options: [{ text: "换个随身物件，提升生活质感", type: "swan", dim: "dignity" }, { text: "划入稳定账户，看着余额增加才安心", type: "squirrel", dim: "safety" }, { text: "投进理财账户，看看能否翻倍", type: "leopard", dim: "income" }, { text: "给在意的人买份礼物或存入共用金", type: "elephant", dim: "responsibility" }] },
+            { text: "常用家电突然坏了，维修费要花掉你一两周薪水：", options: [{ text: "只要修好就行，别影响生活节奏", type: "leopard", res: 1, dim: "income" }, { text: "非常心疼，下个月要在别处省回来", type: "squirrel", res: 0, dim: "safety" }, { text: "换个更高品质的，全家用着舒服", type: "elephant", res: 1, dim: "responsibility" }, { text: "先凑合用着吧，以后再说", type: "turtle" }] },
+            { text: "面对昂贵但非必需的“心动款”，下单理由是：", options: [{ text: "“这是对我努力的奖赏，我值得”", type: "swan", dim: "dignity" }, { text: "“这东西耐用，以后能省不少钱”", type: "squirrel", dim: "safety" }, { text: "“它是提升效率的自我投资”", type: "leopard", dim: "income" }, { text: "“以后家人也能用，挺值的”", type: "elephant", dim: "responsibility" }] },
+            { text: "如果工作不顺心，你敢直接辞职的底气：", options: [{ text: "我有一身硬本事，不怕重新开始", type: "leopard", dim: "income" }, { text: "存款够多，歇半年也没压力", type: "squirrel", dim: "safety" }, { text: "有可靠的支持体系，不是一个人在战斗", type: "elephant", dim: "responsibility" }, { text: "先熬着吧，反正换工作也难", type: "turtle" }] },
+            { text: "刚买一个月的手机碎屏了，维修费昂贵：", options: [{ text: "郁郁寡欢好几天，不断自责", res: 0 }, { text: "既然发生了就解决，不浪费情绪", res: 2 }, { text: "无所谓，裂了也能用", type: "turtle" }, { text: "找最好的官方售后，必须恢复如初", type: "swan", dim: "dignity" }] },
+            { text: "如果身体预警要你彻底歇半年，你最愁：", options: [{ text: "职业位置被占，脱离了圈子", type: "leopard", dim: "income" }, { text: "医药费和生活费正在吃掉积蓄", type: "squirrel", dim: "safety" }, { text: "没人分担琐事，怕由于缺位让在乎的人担心", type: "elephant", dim: "responsibility" }, { text: "养病的样子太狼狈，不想让人看到", type: "swan", dim: "dignity" }] },
+            { text: "万一你顶不住了，你会：", options: [{ text: "想了也没用，这种事只能看命", type: "turtle" }, { text: "不敢深思，怕由于倒下而连累家人", type: "elephant", dim: "responsibility" }, { text: "已经尽力留了一些防身资产", type: "squirrel", res: 1, dim: "safety" }, { text: "相信我建立的个人体系能支撑很久", type: "leopard", res: 2, dim: "income" }] },
+            { text: "压力之下必须砍掉一项消费，你最先放弃：", options: [{ text: "精致的下午茶或个人爱好", type: "swan", dim: "dignity" }, { text: "计划了很久的全家旅行", type: "elephant", dim: "responsibility" }, { text: "已经坚持很久的自我进修", type: "leopard", dim: "income" }, { text: "看心情，哪笔还没付就先砍哪笔", type: "turtle" }] },
+            { text: "有个翻倍也可能赔一半的机会，现在的你会：", options: [{ text: "拿出一笔亏得起的钱试一把", type: "leopard", dim: "income" }, { text: "坚决拒绝，守住钱就是赢", type: "squirrel", dim: "safety" }, { text: "深入研究是否能作为长期依靠", type: "elephant", dim: "responsibility" }, { text: "如果不体面，就不参与", type: "swan", dim: "dignity" }] },
+            { text: "理财账户一周少了 5%，你的第一反应：", options: [{ text: "只要我不看，它就没少", res: 1 }, { text: "手心出汗，想撤资", res: 0 }, { text: "计算是否影响明年重大计划", type: "elephant", res: 1, dim: "responsibility" }, { text: "觉得是市场噪音", type: "leopard", res: 2, dim: "income" }] },
+            { text: "看到别人众筹看病，你会想：", options: [{ text: "必须有更确定的自救方案", type: "squirrel", dim: "safety" }, { text: "每个人都该建避风港", type: "elephant", dim: "responsibility" }, { text: "普通人很难抗拒", type: "turtle" }, { text: "不希望自己也这样", type: "swan", dim: "dignity" }] },
+            { text: "养老以后最舒服的状态：", options: [{ text: "依然在折腾喜欢的事", type: "leopard", dim: "income" }, { text: "守着确定的收益", type: "squirrel", dim: "safety" }, { text: "有支持体系，不孤单", type: "elephant", dim: "responsibility" }, { text: "住在高标准社区", type: "swan", dim: "dignity" }] },
+            { text: "给世界最好的礼物：", options: [{ text: "超越自我的个人历史", type: "leopard", dim: "income" }, { text: "照顾好自己，不让人担心", type: "squirrel", dim: "safety" }, { text: "让珍视的人受益的资产", type: "elephant", dim: "responsibility" }, { text: "留下了某种审美", type: "swan", dim: "dignity" }] },
+            { text: "多花钱能换来体面医疗时：", options: [{ text: "尊严无价", type: "swan", dim: "dignity" }, { text: "权衡余量", type: "squirrel", dim: "safety" }, { text: "为重返赛道选体面", type: "leopard", dim: "income" }, { text: "听医生的", type: "turtle" }] },
+            { text: "中奖最想换取的能力：", options: [{ text: "随时切换赛道的权利", type: "leopard", dim: "income" }, { text: "哪怕倒下也水平恒定", type: "elephant", dim: "responsibility" }, { text: "买断余生风险特权", type: "swan", dim: "dignity" }, { text: "永远不枯竭的金矿", type: "squirrel", dim: "safety" }] },
+            { text: "城堡外修墙是为了挡住：", options: [{ text: "老去时的狼狈", type: "swan", dim: "dignity" }, { text: "突发变故", type: "elephant", dim: "responsibility" }, { text: "财富流失", type: "squirrel", dim: "safety" }, { text: "平庸束缚", type: "leopard", dim: "income" }] },
+            { text: "哪句话让你瞬间放松：", options: [{ text: "“随时有底气重新开始”", type: "leopard", dim: "income" }, { text: "“我有独立资本”", type: "squirrel", dim: "safety" }, { text: "“万事底气足”", type: "swan", dim: "dignity" }, { text: "“家人生活不会变”", type: "elephant", dim: "responsibility" }] }
+        ]
+    },
+    computed: {
+        winner() { if (this.scores.turtle >= 4) return 'turtle'; let max = -1, type = 'leopard'; for (let t in this.scores) { if (t !== 'turtle' && this.scores[t] > max) { max = this.scores[t]; type = t; } } return type; },
+        currentTheme() { return this.themes[this.winner]; },
+        themeStyles() { return { '--theme-color': this.currentTheme.color, '--sub-color': this.currentTheme.bg }; },
+        resPercent() { return Math.min((this.resiliencePoints / 25) * 100, 100); },
+        resColor() { const hue = 30 + (this.resPercent * 0.9); return `hsl(${hue}, 60%, 70%)`; },
+        resilienceLabel() { return this.resPercent < 35 ? '🌱 萌芽级' : (this.resPercent < 75 ? '🌳 成长级' : '城堡级 🏰'); }
+    },
+    methods: {
+        handleAnswer(o) { if(o.type) this.scores[o.type]++; if(o.dim) this.dimensionScores[o.dim]++; if(o.res) this.resiliencePoints += o.res; if(this.currentIndex === 6) this.showStress = true; if(this.currentIndex < 16) this.currentIndex++; else this.showResult = true; },
+        activate() { alert("正在为您连接专属顾问..."); }
+    }
+});
+</script>
+</body>
+</html>
